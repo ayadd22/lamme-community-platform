@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class ModulesServiceProvider extends ServiceProvider
@@ -44,7 +45,11 @@ class ModulesServiceProvider extends ServiceProvider
 
             if (is_dir($routesPath)) {
                 foreach (glob($routesPath . '/*.php') ?: [] as $routeFile) {
-                    $this->loadRoutesFrom($routeFile);
+                    $middleware = basename($routeFile, '.php') === 'api'
+                        ? 'api'
+                        : 'web';
+
+                    Route::middleware($middleware)->group($routeFile);
                 }
             }
 
