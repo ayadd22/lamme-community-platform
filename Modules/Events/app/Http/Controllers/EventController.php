@@ -121,7 +121,7 @@ class EventController extends Controller
         $this->storeCoverImage($request, $event);
 
         return redirect()
-            ->route('organizer.dashboard')
+            ->route('events.show', $event)
             ->with('success', 'Event created successfully.');
     }
 

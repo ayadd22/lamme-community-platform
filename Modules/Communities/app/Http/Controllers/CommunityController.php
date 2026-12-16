@@ -11,6 +11,7 @@ use Modules\Communities\Http\Requests\StoreCommunityRequest;
 use Modules\Communities\Http\Requests\UpdateCommunityRequest;
 use Modules\Communities\Models\Community;
 use Modules\Communities\Models\CommunityMembership;
+use Modules\Audit\Services\AuditService;
 
 class CommunityController extends Controller
 {
@@ -43,6 +44,18 @@ class CommunityController extends Controller
                 'role' => MembershipRole::ORGANIZER,
             ]);
 
+            app(AuditService::class)->log(
+                user: $user,
+                auditable: $community,
+                action: 'community.created',
+                newValues: [
+                    'name' => $community->name,
+                    'slug' => $community->slug,
+                    'city' => $community->city,
+                    'status' => $community->status->value,
+                ],
+            );
+
             return $community;
         });
 
@@ -50,7 +63,6 @@ class CommunityController extends Controller
             ->route('communities.show', $community)
             ->with('success', 'Community created successfully.');
     }
-
 
     public function show(Community $community): View
     {
@@ -72,16 +84,50 @@ class CommunityController extends Controller
         UpdateCommunityRequest $request,
         Community $community
     ): RedirectResponse {
+        $oldValues = $community->only([
+            'name',
+            'slug',
+            'description',
+            'city',
+            'status',
+        ]);
+
         $community->update($request->validated());
+
+        app(AuditService::class)->log(
+            user: $request->user(),
+            auditable: $community,
+            action: 'community.updated',
+            oldValues: $oldValues,
+            newValues: $community->only([
+                'name',
+                'slug',
+                'description',
+                'city',
+                'status',
+            ]),
+        );
 
         return redirect()
             ->route('communities.show', $community)
             ->with('success', 'Community updated successfully.');
     }
-
     public function destroy(Community $community): RedirectResponse
     {
         $this->authorize('delete', $community);
+
+        app(AuditService::class)->log(
+            user: request()->user(),
+            auditable: $community,
+            action: 'community.deleted',
+            oldValues: $community->only([
+                'name',
+                'slug',
+                'description',
+                'city',
+                'status',
+            ]),
+        );
 
         $community->delete();
 
@@ -89,6 +135,7 @@ class CommunityController extends Controller
             ->route('communities.index')
             ->with('success', 'Community deleted successfully.');
     }
+
     public function join(Community $community): RedirectResponse
     {
         $user = request()->user();
@@ -100,9 +147,20 @@ class CommunityController extends Controller
             'role' => MembershipRole::MEMBER,
         ]);
 
+        // تسجيل عملية الانضمام في Audit Log
+        app(AuditService::class)->log(
+            user: $user,
+            auditable: $community,
+            action: 'community.joined',
+            newValues: [
+                'user_id' => $user->getAuthIdentifier(),
+                'community_id' => $community->id,
+            ],
+        );
+
         return back()->with('success', 'You joined the community successfully.');
     }
-
+    
     public function leave(Community $community): RedirectResponse
     {
         $user = request()->user();
@@ -112,6 +170,16 @@ class CommunityController extends Controller
         CommunityMembership::where('community_id', $community->id)
             ->where('user_id', $user->getAuthIdentifier())
             ->delete();
+
+        app(AuditService::class)->log(
+            user: $user,
+            auditable: $community,
+            action: 'community.left',
+            oldValues: [
+                'user_id' => $user->getAuthIdentifier(),
+                'community_id' => $community->id,
+            ],
+        );
 
         return back()->with('success', 'You left the community successfully.');
     }

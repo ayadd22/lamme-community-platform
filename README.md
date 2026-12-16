@@ -56,3 +56,94 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+
+## API Documentation
+
+### Base URL
+
+```text
+http://127.0.0.1:8000/api/v1
+```
+
+### Authentication
+
+The API uses Laravel Sanctum for authenticated endpoints.
+
+Include the following headers in authenticated requests:
+
+```http
+Accept: application/json
+Authorization: Bearer YOUR_TOKEN
+```
+
+### Events
+
+| Method | Endpoint | Description | Authentication |
+|---|---|---|---|
+| GET | `/events` | Retrieve published events | No |
+| GET | `/events/{event}` | Retrieve event details | No |
+
+#### Available Filters
+
+The events endpoint supports:
+
+- `type`: `in_person` or `online`
+- `community_id`: Filter by community
+- `category_id`: Filter by category
+- `date_from`: Events starting on or after this date
+- `date_to`: Events starting on or before this date
+
+Example:
+
+```http
+GET /api/v1/events?type=online&date_from=2026-12-01
+```
+
+Events are paginated with 12 results per page.
+
+### Registrations
+
+| Method | Endpoint | Description | Authentication |
+|---|---|---|---|
+| POST | `/events/{eventId}/registrations` | Register for an event | Required |
+| DELETE | `/events/{eventId}/registrations` | Cancel registration | Required |
+| POST | `/events/{eventId}/registrations/check-in` | Check in a registered attendee | Required |
+| PATCH | `/events/{eventId}/registrations/{userId}/absent` | Mark attendee as absent | Required |
+
+### Standard Response Format
+
+Successful API responses use a consistent JSON structure:
+
+```json
+{
+    "message": "Operation completed successfully.",
+    "data": {}
+}
+```
+
+Paginated event responses additionally include:
+
+- `meta`: Pagination information.
+- `links`: Navigation URLs.
+
+Validation errors and authentication failures are returned as JSON responses.
+
+### HTTP Status Codes
+
+| Status | Description |
+|---|---|
+| 200 | Request successful |
+| 201 | Resource created |
+| 401 | Unauthenticated |
+| 403 | Forbidden |
+| 404 | Resource not found |
+| 422 | Validation error |
+
+### Testing
+
+Run the test suite:
+
+```bash
+php artisan test
+```

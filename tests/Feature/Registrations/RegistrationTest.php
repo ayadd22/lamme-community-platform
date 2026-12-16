@@ -17,6 +17,7 @@ use Modules\Shared\Contracts\EventPublisherInterface;
 use Tests\TestCase;
 use Modules\Communities\Models\Community;
 use Modules\Registrations\Models\Registration;
+use Illuminate\Http\Request;
 
 class RegistrationTest extends TestCase
 {
@@ -284,7 +285,7 @@ class RegistrationTest extends TestCase
             ->once();
 
         $response = $this->actingAs($this->user)
-            ->postJson("/events/{$this->event->id}/registrations");
+            ->postJson("/api/v1/events/{$this->event->id}/registrations");
 
         $response->assertCreated()
             ->assertJsonPath('message', 'Registration processed successfully.')
@@ -300,7 +301,7 @@ class RegistrationTest extends TestCase
     public function test_guest_cannot_register_through_api(): void
     {
         $response = $this->postJson(
-            "/events/{$this->event->id}/registrations"
+            "/api/v1/events/{$this->event->id}/registrations"
         );
 
         $response->assertUnauthorized();
@@ -320,7 +321,7 @@ class RegistrationTest extends TestCase
         );
 
         $response = $this->actingAs($this->user)
-            ->deleteJson("/events/{$this->event->id}/registrations");
+            ->deleteJson("/api/v1/events/{$this->event->id}/registrations");
 
         $response->assertOk()
             ->assertJsonPath('message', 'Registration cancelled successfully.')
@@ -336,7 +337,7 @@ class RegistrationTest extends TestCase
     public function test_guest_cannot_cancel_registration_through_api(): void
     {
         $response = $this->deleteJson(
-            "/events/{$this->event->id}/registrations"
+            "/api/v1/events/{$this->event->id}/registrations"
         );
 
         $response->assertUnauthorized();
@@ -596,5 +597,36 @@ class RegistrationTest extends TestCase
             ]);
 
         $response->assertNotFound();
+    }
+
+
+    public function test_registration_api_does_not_expose_check_in_code(): void
+    {
+        $this->mock(EventPublisherInterface::class)
+            ->shouldReceive('publish')
+            ->once();
+
+        $response = $this->actingAs($this->user)
+            ->postJson("/api/v1/events/{$this->event->id}/registrations");
+
+        $response->assertCreated()
+            ->assertJsonPath('data.status', RegistrationStatus::CONFIRMED->value)
+            ->assertJsonMissingPath('data.check_in_code');
+
+        $this->assertDatabaseHas('registrations', [
+            'event_id' => $this->event->id,
+            'user_id' => $this->user->id,
+        ]);
+    }
+
+
+    public function test_unauthenticated_api_requests_return_json_errors(): void
+    {
+        $response = $this->postJson('/api/v1/events/1/registrations');
+
+        $response->assertUnauthorized()
+            ->assertJsonStructure([
+                'message',
+            ]);
     }
 }

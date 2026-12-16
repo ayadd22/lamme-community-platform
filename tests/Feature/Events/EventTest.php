@@ -13,6 +13,9 @@ use Tests\TestCase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Cache;
+use Modules\Events\Models\Category;
+
+
 
 class EventTest extends TestCase
 {
@@ -37,13 +40,18 @@ class EventTest extends TestCase
         return [$owner, $community];
     }
 
-    private function createEvent(User $organizer, Community $community): Event
-    {
+
+    private function createEvent(
+        User $organizer,
+        Community $community,
+        string $title = 'Laravel Meetup',
+        string $slug = 'laravel-meetup'
+    ): Event {
         return Event::create([
             'community_id' => $community->id,
             'organizer_id' => $organizer->id,
-            'title' => 'Laravel Meetup',
-            'slug' => 'laravel-meetup',
+            'title' => $title,
+            'slug' => $slug,
             'description' => 'A Laravel community event.',
             'type' => 'in_person',
             'visibility' => 'public',
@@ -272,5 +280,291 @@ class EventTest extends TestCase
         $this->assertNull(Cache::get('events.index'));
         $this->assertNull(Cache::get('events.upcoming'));
         $this->assertNull(Cache::get("events.show.{$event->id}"));
+    }
+
+
+    public function test_guest_can_view_published_events_through_api(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        $event = $this->createEvent($organizer, $community);
+
+        $event->update([
+            'status' => EventStatus::PUBLISHED,
+        ]);
+
+        $response = $this->getJson('/api/v1/events');
+
+        $response->assertOk()
+            ->assertJsonPath('message', 'Events retrieved successfully.')
+            ->assertJsonPath('data.0.id', $event->id)
+            ->assertJsonPath('data.0.title', 'Laravel Meetup');
+    }
+
+    public function test_guest_can_view_published_event_details_through_api(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        $event = $this->createEvent($organizer, $community);
+
+        $event->update([
+            'status' => EventStatus::PUBLISHED,
+        ]);
+
+        $response = $this->getJson("/api/v1/events/{$event->id}");
+
+        $response->assertOk()
+            ->assertJsonPath('message', 'Event retrieved successfully.')
+            ->assertJsonPath('data.id', $event->id)
+            ->assertJsonPath('data.title', 'Laravel Meetup')
+            ->assertJsonPath('data.community.name', 'Developers Community');
+    }
+
+    public function test_api_events_can_be_filtered_by_type(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        $event = $this->createEvent($organizer, $community);
+
+        $event->update([
+            'status' => EventStatus::PUBLISHED,
+        ]);
+
+        $response = $this->getJson('/api/v1/events?type=in_person');
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $event->id);
+
+        $response = $this->getJson('/api/v1/events?type=online');
+
+        $response->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_community_only_events_are_visible_only_to_community_members(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        $event = $this->createEvent($organizer, $community);
+
+        $event->update([
+            'status' => EventStatus::PUBLISHED,
+            'visibility' => 'community_only',
+        ]);
+
+        $guestResponse = $this->getJson('/api/v1/events');
+
+        $guestResponse->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $guestDetailsResponse = $this->getJson(
+            "/api/v1/events/{$event->id}"
+        );
+
+        $guestDetailsResponse->assertForbidden();
+
+        $member = User::factory()->create();
+
+        CommunityMembership::create([
+            'community_id' => $community->id,
+            'user_id' => $member->id,
+            'role' => MembershipRole::MEMBER,
+        ]);
+
+        $memberResponse = $this->actingAs($member)
+            ->getJson('/api/v1/events');
+
+        $memberResponse->assertOk()
+            ->assertJsonPath('data.0.id', $event->id);
+
+        $memberDetailsResponse = $this->actingAs($member)
+            ->getJson("/api/v1/events/{$event->id}");
+
+        $memberDetailsResponse->assertOk()
+            ->assertJsonPath('data.id', $event->id);
+    }
+
+    public function test_api_events_are_paginated(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        for ($i = 1; $i <= 13; $i++) {
+            $event = $this->createEvent($organizer, $community);
+
+            $event->update([
+                'title' => "Laravel Meetup {$i}",
+                'slug' => "laravel-meetup-{$i}",
+                'status' => EventStatus::PUBLISHED,
+                'starts_at' => now()->addDays($i),
+            ]);
+        }
+
+        $response = $this->getJson('/api/v1/events');
+
+        $response->assertOk()
+            ->assertJsonCount(12, 'data')
+            ->assertJsonPath('meta.per_page', 12)
+            ->assertJsonPath('meta.total', 13)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('meta.current_page', 1);
+
+        $secondPage = $this->getJson('/api/v1/events?page=2');
+
+        $secondPage->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.current_page', 2);
+    }
+
+
+
+
+    public function test_api_events_can_be_filtered_by_community(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        $event = $this->createEvent($organizer, $community);
+        $event->update(['status' => EventStatus::PUBLISHED]);
+
+        $otherCommunity = Community::create([
+            'owner_id' => $organizer->id,
+            'name' => 'Other Community',
+            'slug' => 'other-community',
+        ]);
+
+        $otherEvent = $this->createEvent(
+            $organizer,
+            $otherCommunity,
+            'Other Community Event',
+            'other-community-event'
+        );
+
+        $otherEvent->update(['status' => EventStatus::PUBLISHED]);
+
+        $response = $this->getJson(
+            "/api/v1/events?community_id={$community->id}"
+        );
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $event->id);
+    }
+
+
+
+
+
+    public function test_api_events_can_be_filtered_by_category(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        $category = Category::create([
+            'name' => 'Technology',
+            'slug' => 'technology',
+            'description' => 'Technology events',
+        ]);
+
+        $otherCategory = Category::create([
+            'name' => 'Business',
+            'slug' => 'business',
+            'description' => 'Business events',
+        ]);
+
+        $event = $this->createEvent($organizer, $community);
+        $event->update([
+            'status' => EventStatus::PUBLISHED,
+            'category_id' => $category->id,
+        ]);
+
+        $otherEvent = $this->createEvent(
+            $organizer,
+            $community,
+            'Business Meetup',
+            'business-meetup'
+        );
+
+        $otherEvent->update([
+            'status' => EventStatus::PUBLISHED,
+            'category_id' => $otherCategory->id,
+        ]);
+
+        $response = $this->getJson(
+            "/api/v1/events?category_id={$category->id}"
+        );
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $event->id);
+    }
+
+
+    public function test_api_events_can_be_filtered_by_date_from(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        foreach ([1, 5, 10] as $days) {
+            $event = $this->createEvent($organizer, $community);
+
+            $event->update([
+                'title' => "Event {$days}",
+                'slug' => "event-{$days}",
+                'status' => EventStatus::PUBLISHED,
+                'starts_at' => now()->addDays($days),
+            ]);
+        }
+
+        $response = $this->getJson(
+            '/api/v1/events?date_from=' . now()->addDays(5)->toDateString()
+        );
+
+        $response->assertOk()
+            ->assertJsonCount(2, 'data');
+    }
+
+    public function test_api_events_can_be_filtered_by_date_to(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        foreach ([1, 5, 10] as $days) {
+            $event = $this->createEvent($organizer, $community);
+
+            $event->update([
+                'title' => "Event {$days}",
+                'slug' => "event-{$days}",
+                'status' => EventStatus::PUBLISHED,
+                'starts_at' => now()->addDays($days),
+            ]);
+        }
+
+        $response = $this->getJson(
+            '/api/v1/events?date_to=' . now()->addDays(5)->toDateString()
+        );
+
+        $response->assertOk()
+            ->assertJsonCount(2, 'data');
+    }
+
+    public function test_api_events_reject_invalid_filters(): void
+    {
+        $response = $this->getJson(
+            '/api/v1/events?type=invalid'
+        );
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['type']);
+
+        $response = $this->getJson(
+            '/api/v1/events?date_from=invalid-date'
+        );
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['date_from']);
+
+        $response = $this->getJson(
+            '/api/v1/events?date_from=2026-12-20&date_to=2026-12-19'
+        );
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['date_to']);
     }
 }

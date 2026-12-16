@@ -12,6 +12,7 @@ use Modules\Events\Enums\EventStatus;
 use Modules\Events\Enums\EventType;
 use Modules\Events\Enums\EventVisibility;
 use Modules\Interactions\Models\Attachment;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Event extends Model
 {
@@ -63,6 +64,16 @@ class Event extends Model
     {
         return $this->morphOne(Attachment::class, 'attachable')
             ->where('collection', 'cover');
+    }
+
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(\Modules\Interactions\Models\Comment::class, 'commentable');
+    }
+
+    public function reports(): MorphMany
+    {
+        return $this->morphMany(\Modules\Interactions\Models\Report::class, 'reportable');
     }
 
     public function scopePublished(Builder $query): Builder

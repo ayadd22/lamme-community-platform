@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Events\Models\Event;
+use Modules\Registrations\Http\Resources\RegistrationResource;
 use Modules\Registrations\Models\Registration;
 use Modules\Registrations\Services\RegistrationService;
 
@@ -24,7 +25,7 @@ class RegistrationController extends Controller
 
         return response()->json([
             'message' => 'Registration processed successfully.',
-            'data' => $registration,
+            'data' => new RegistrationResource($registration),
         ], 201);
     }
 
@@ -37,7 +38,7 @@ class RegistrationController extends Controller
 
         return response()->json([
             'message' => 'Registration cancelled successfully.',
-            'data' => $registration,
+            'data' => new RegistrationResource($registration),
         ]);
     }
 
@@ -67,7 +68,7 @@ class RegistrationController extends Controller
 
         return response()->json([
             'message' => 'Check-in completed successfully.',
-            'data' => $registration,
+            'data' => new RegistrationResource($registration),
         ]);
     }
 
@@ -90,7 +91,7 @@ class RegistrationController extends Controller
 
         return response()->json([
             'message' => 'Attendance marked as absent.',
-            'data' => $registration,
+            'data' => new RegistrationResource($registration),
         ]);
     }
 }
