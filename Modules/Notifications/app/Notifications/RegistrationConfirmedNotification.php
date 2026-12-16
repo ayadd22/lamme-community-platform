@@ -4,8 +4,9 @@ namespace Modules\Notifications\Notifications;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
+use Illuminate\Contracts\Queue\ShouldQueue;
 
-class RegistrationConfirmedNotification extends Notification
+class RegistrationConfirmedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 

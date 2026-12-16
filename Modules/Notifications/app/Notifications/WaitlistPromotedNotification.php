@@ -4,8 +4,10 @@ namespace Modules\Notifications\Notifications;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
+use Illuminate\Contracts\Queue\ShouldQueue;
 
-class WaitlistPromotedNotification extends Notification
+
+class WaitlistPromotedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
