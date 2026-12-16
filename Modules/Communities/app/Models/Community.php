@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Communities\Enums\CommunityStatus;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Modules\Audit\Models\AuditLog;
 
 class Community extends Model
 {
@@ -38,5 +40,10 @@ class Community extends Model
     public function memberships(): HasMany
     {
         return $this->hasMany(CommunityMembership::class);
+    }
+
+    public function auditLogs(): MorphMany
+    {
+        return $this->morphMany(AuditLog::class, 'auditable');
     }
 }

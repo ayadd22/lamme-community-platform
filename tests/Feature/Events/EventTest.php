@@ -567,4 +567,36 @@ class EventTest extends TestCase
         $response->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
     }
+
+    public function test_event_observer_clears_cache_when_event_is_created(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        Cache::put('events.index', 'cached events', 300);
+        Cache::put('events.upcoming', 'cached upcoming', 300);
+        Cache::put('events.show.999', 'cached event', 300);
+
+        $event = $this->createEvent($organizer, $community);
+
+        $this->assertNull(Cache::get('events.index'));
+        $this->assertNull(Cache::get('events.upcoming'));
+        $this->assertNull(Cache::get("events.show.{$event->id}"));
+    }
+
+    public function test_event_observer_clears_cache_when_event_is_deleted(): void
+    {
+        [$organizer, $community] = $this->createCommunityWithOrganizer();
+
+        $event = $this->createEvent($organizer, $community);
+
+        Cache::put('events.index', 'cached events', 300);
+        Cache::put('events.upcoming', 'cached upcoming', 300);
+        Cache::put("events.show.{$event->id}", 'cached event', 300);
+
+        $event->delete();
+
+        $this->assertNull(Cache::get('events.index'));
+        $this->assertNull(Cache::get('events.upcoming'));
+        $this->assertNull(Cache::get("events.show.{$event->id}"));
+    }
 }

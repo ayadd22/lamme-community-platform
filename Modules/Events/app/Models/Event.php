@@ -66,6 +66,11 @@ class Event extends Model
             ->where('collection', 'cover');
     }
 
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
+    }
+
     public function comments(): MorphMany
     {
         return $this->morphMany(\Modules\Interactions\Models\Comment::class, 'commentable');

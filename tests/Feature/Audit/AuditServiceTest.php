@@ -51,4 +51,33 @@ class AuditServiceTest extends TestCase
             $auditLog->new_values['name']
         );
     }
+
+    public function test_community_can_retrieve_its_audit_logs(): void
+    {
+        $user = User::factory()->create();
+
+        $community = Community::create([
+            'owner_id' => $user->id,
+            'name' => 'Audit Test Community',
+            'slug' => 'audit-test-community',
+            'description' => 'Testing audit relationship.',
+            'city' => 'Damascus',
+        ]);
+
+        $auditLog = app(AuditService::class)->log(
+            $user,
+            $community,
+            'community.created',
+            null,
+            ['name' => $community->name],
+        );
+
+        $this->assertTrue(
+            $community->auditLogs()->whereKey($auditLog->id)->exists()
+        );
+
+        $this->assertTrue(
+            $auditLog->auditable->is($community)
+        );
+    }
 }

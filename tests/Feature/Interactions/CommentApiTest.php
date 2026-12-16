@@ -12,6 +12,7 @@ use Modules\Events\Enums\EventVisibility;
 use Modules\Events\Models\Event;
 use Modules\Interactions\Models\Comment;
 use Tests\TestCase;
+use Modules\Interactions\Models\Attachment;
 
 class CommentApiTest extends TestCase
 {
@@ -174,5 +175,42 @@ class CommentApiTest extends TestCase
         $this->assertDatabaseMissing('comments', [
             'id' => $comment->id,
         ]);
+    }
+
+    public function test_event_has_polymorphic_attachments_comments_and_reports(): void
+    {
+        $event = $this->createPublishedEvent();
+        $user = User::factory()->create();
+
+        $attachment = $event->attachments()->create([
+            'uploaded_by' => $user->id,
+            'collection' => 'default',
+            'disk' => 'private',
+            'path' => 'events/test-file.pdf',
+            'original_name' => 'test-file.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 1024,
+        ]);
+
+        $comment = $event->comments()->create([
+            'user_id' => $user->id,
+            'body' => 'Polymorphic comment test.',
+        ]);
+
+        $report = $event->reports()->create([
+            'reporter_id' => $user->id,
+            'reason' => 'Polymorphic report test.',
+            'status' => 'pending',
+        ]);
+
+        $this->assertInstanceOf(Event::class, $attachment->fresh()->attachable);
+        $this->assertInstanceOf(Event::class, $comment->fresh()->commentable);
+        $this->assertInstanceOf(Event::class, $report->fresh()->reportable);
+
+        $this->assertTrue($event->attachments()->whereKey($attachment->id)->exists());
+        $this->assertTrue($event->comments()->whereKey($comment->id)->exists());
+        $this->assertTrue($event->reports()->whereKey($report->id)->exists());
+
+        $this->assertInstanceOf(User::class, $attachment->fresh()->uploader);
     }
 }
