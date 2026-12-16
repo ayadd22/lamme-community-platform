@@ -29,6 +29,49 @@
     </div>
 
     @auth
+    @if (auth()->id() !== $event->organizer_id)
+    <div class="mt-6">
+        @if ($registration && in_array($registration->status->value, ['confirmed', 'waitlisted']))
+        <p class="mb-3">
+            <strong>Your registration status:</strong>
+            {{ ucfirst($registration->status->value) }}
+        </p>
+
+        @if ($registration->status->value === 'waitlisted')
+        <p class="mb-3">
+            Waitlist position: {{ $registration->waitlist_position }}
+        </p>
+        @endif
+
+        <form method="POST" action="{{ route('events.unregister', $event->id) }}">
+            @csrf
+            @method('DELETE')
+            <button class="rounded bg-red-600 px-4 py-2 text-white">
+                Cancel Registration
+            </button>
+        </form>
+        @elseif (! $registration || $registration->status->value === 'cancelled')
+        <form method="POST" action="{{ route('events.register', $event->id) }}">
+            @csrf
+            <button class="rounded bg-blue-600 px-4 py-2 text-white">
+                Register
+            </button>
+        </form>
+        @else
+        <p>
+            <strong>Your registration status:</strong>
+            {{ ucfirst($registration->status->value) }}
+        </p>
+        @endif
+    </div>
+    @endif
+    @else
+    <p class="mt-6 text-gray-600">
+        Please log in to register for this event.
+    </p>
+    @endauth
+
+    @auth
     @if (auth()->id() === $event->organizer_id)
     <div class="mt-6 flex gap-3">
         @if ($event->status->value === 'draft')

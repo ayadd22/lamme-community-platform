@@ -15,37 +15,88 @@ use Modules\Events\Http\Requests\UpdateEventRequest;
 use Modules\Events\Models\Event;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Response;
+use Modules\Events\Enums\EventType;
+use Modules\Events\Models\Category;
+use Modules\Registrations\Models\Registration;
+use Illuminate\Support\Facades\Auth;
+
 
 class EventController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $events = Cache::remember('events.index', 300, function () {
-            return Event::published()
-                ->with(['community', 'organizer', 'category', 'coverImage'])
-                ->paginate(12);
-        });
+        $filters = $request->validate([
+            'type' => ['nullable', 'in:in_person,online'],
+            'community_id' => ['nullable', 'integer', 'exists:communities,id'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
 
-        return view('events::index', compact('events'));
+        $query = Event::upcoming()
+            ->with(['community', 'organizer', 'category', 'coverImage']);
+
+        if (! empty($filters['type'])) {
+            $query->where('type', $filters['type']);
+        }
+
+        if (! empty($filters['community_id'])) {
+            $query->where('community_id', $filters['community_id']);
+        }
+
+        if (! empty($filters['category_id'])) {
+            $query->where('category_id', $filters['category_id']);
+        }
+
+        if (! empty($filters['date_from'])) {
+            $query->whereDate('starts_at', '>=', $filters['date_from']);
+        }
+
+        if (! empty($filters['date_to'])) {
+            $query->whereDate('starts_at', '<=', $filters['date_to']);
+        }
+
+        $events = $query->paginate(12)->withQueryString();
+
+        $communities = Community::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $categories = Category::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('events::index', compact(
+            'events',
+            'filters',
+            'communities',
+            'categories',
+        ));
     }
 
     public function show(Event $event): View
     {
         abort_unless($event->status === EventStatus::PUBLISHED, 404);
 
-        $event = Cache::remember(
-            "events.show.{$event->id}",
-            300,
-            fn() => $event->load([
-                'community',
-                'organizer',
-                'category',
-                'coverImage',
-            ])
-        );
+        $event->load([
+            'community',
+            'organizer',
+            'category',
+            'coverImage',
+        ]);
+        $registration = Auth::check()
+            ? Registration::query()
+            ->where('event_id', $event->id)
+            ->where('user_id', Auth::id())
+            ->first()
+            : null;
 
-        return view('events::show', compact('event'));
+        return view('events::show', compact(
+            'event',
+            'registration',
+        ));
     }
+
 
     public function store(StoreEventRequest $request): RedirectResponse
     {
@@ -70,7 +121,7 @@ class EventController extends Controller
         $this->storeCoverImage($request, $event);
 
         return redirect()
-            ->route('events.show', $event)
+            ->route('organizer.dashboard')
             ->with('success', 'Event created successfully.');
     }
 
@@ -177,5 +228,42 @@ class EventController extends Controller
         Cache::forget("events.show.{$event->id}");
         Cache::forget('events.index');
         Cache::forget('events.upcoming');
+    }
+
+    public function create(): View
+    {
+        $communities = Community::query()
+            ->whereHas('memberships', function ($query) {
+                $query->where('user_id', request()->user()->id)
+                    ->where('role', 'organizer');
+            })
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $categories = Category::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('events::organizer.create', compact(
+            'communities',
+            'categories',
+        ));
+    }
+
+    public function edit(Event $event): View
+    {
+        abort_unless(
+            (int) $event->organizer_id === (int) request()->user()->id,
+            403
+        );
+
+        $categories = Category::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('events::organizer.edit', compact(
+            'event',
+            'categories',
+        ));
     }
 }
