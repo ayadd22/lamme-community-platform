@@ -6,13 +6,15 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Modules\Communities\Models\Community;
 use Modules\Events\Enums\EventStatus;
 use Modules\Events\Enums\EventType;
 use Modules\Events\Enums\EventVisibility;
 use Modules\Interactions\Models\Attachment;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Modules\Registrations\Models\Registration;
 
 class Event extends Model
 {
@@ -73,12 +75,23 @@ class Event extends Model
 
     public function comments(): MorphMany
     {
-        return $this->morphMany(\Modules\Interactions\Models\Comment::class, 'commentable');
+        return $this->morphMany(
+            \Modules\Interactions\Models\Comment::class,
+            'commentable'
+        );
     }
 
     public function reports(): MorphMany
     {
-        return $this->morphMany(\Modules\Interactions\Models\Report::class, 'reportable');
+        return $this->morphMany(
+            \Modules\Interactions\Models\Report::class,
+            'reportable'
+        );
+    }
+
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(Registration::class);
     }
 
     public function scopePublished(Builder $query): Builder
