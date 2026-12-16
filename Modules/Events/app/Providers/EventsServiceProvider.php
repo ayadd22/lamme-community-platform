@@ -3,6 +3,8 @@
 namespace Modules\Events\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Modules\Events\Models\Event;
+use Modules\Events\Observers\EventObserver;
 
 class EventsServiceProvider extends ServiceProvider
 {
@@ -16,5 +18,7 @@ class EventsServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(
             __DIR__ . '/../../database/migrations'
         );
+
+        Event::observe(EventObserver::class);
     }
 }
