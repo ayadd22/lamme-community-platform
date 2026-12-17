@@ -658,25 +658,30 @@ php artisan test --no-coverage
 php artisan test tests/Feature/Registrations/RegistrationTest.php
 php artisan test tests/Feature/Events/EventTest.php
 php artisan test tests/Feature/Communities/CommunityTest.php
+php artisan test tests/Unit/DatabaseCommunityMembershipCheckerTest.php
+php artisan test tests/Unit/LaravelEventPublisherTest.php
 ```
 
 ### Running a specific test group by directory
 
 ```bash
 php artisan test --testsuite=Feature
+php artisan test --testsuite=Unit
 ```
 
 ### Latest verified result
 
 ```
-110 tests, 110 passed, 336 assertions
+115 tests, 115 passed, 353 assertions
 ```
 
 All tests pass with no failures or errors.
 
 ### Test organization
 
-All meaningful tests are in `tests/Feature/`, organized by module:
+The test suite contains both Feature tests and Unit tests.
+
+**Feature tests** cover end-to-end behaviour through HTTP requests, database interactions, and service calls. They live under `tests/Feature/`, organized by module:
 
 | File | Type | Tests |
 |---|---|---|
@@ -690,14 +695,22 @@ All meaningful tests are in `tests/Feature/`, organized by module:
 | `Feature/Components/BladeComponentsTest.php` | Component/Blade | 9 |
 | `Feature/Notifications/NotificationModuleTest.php` | Feature | 2 |
 | `Feature/Audit/AuditServiceTest.php` | Feature | 2 |
-| `Feature/ExampleTest.php` | Feature | 1 |
-| `Unit/ExampleTest.php` | Unit | 1 |
+| `Feature/Audit/RegistrationObserverTest.php` | Feature | 2 |
+| `Feature/ExampleTest.php` | Feature (placeholder) | 1 |
 
-Per-file totals sum to **110**, matching the verified run result.
+**Unit tests** isolate individual classes without touching the database or HTTP layer. They live under `tests/Unit/`:
 
-`tests/Unit/` contains only the default Laravel placeholder (`ExampleTest.php`). No code coverage measurement has been performed; no coverage percentage is claimed.
+| File | Type | Tests |
+|---|---|---|
+| `Unit/DatabaseCommunityMembershipCheckerTest.php` | Unit | 2 |
+| `Unit/LaravelEventPublisherTest.php` | Unit | 1 |
+| `Unit/ExampleTest.php` | Unit (placeholder) | 1 |
 
-All test classes use `RefreshDatabase` to reset state between tests. The base `TestCase` has no customizations. API tests authenticate using `actingAs($user)` with the Sanctum guard.
+Per-file totals sum to **115**, matching the verified run result.
+
+No code coverage measurement has been performed; no coverage percentage is claimed.
+
+All Feature test classes use `RefreshDatabase` to reset state between tests. Unit tests use mocks and do not interact with the database. The base `TestCase` has no customizations. API tests authenticate using `actingAs($user)` with the Sanctum guard.
 
 ---
 
@@ -769,10 +782,10 @@ The following limitations are verified against the source code.
 | Interactions are API-only | Comments and reports have no Blade views or web routes. They are accessible through the API only. |
 | No cancellation time restriction | The original design described a rule preventing cancellation within three hours of the event start. `RegistrationService::cancel()` does not enforce this restriction. |
 | No admin interface | The `admin_notes` column on `reports` and report status transitions beyond `pending` have no implemented management interface. |
-| Audit scope is limited | Only community lifecycle actions are recorded in `audit_logs`. Registration changes, event cancellations, and other operations are not audited. |
+| Audit scope | Community lifecycle actions and registration status changes are recorded in `audit_logs`. Event cancellations, check-in events, and other operations are not audited. |
 | Redis required for default queue | `.env.example` sets `QUEUE_CONNECTION=redis`. Without a Redis instance, change this to `database` before running the application. |
 | Notifications disabled = routes still active | Setting `NOTIFICATIONS_ENABLED=false` stops listener registration but does not remove the notification API routes, because routes are loaded by `ModulesServiceProvider` unconditionally for all enabled modules. |
-| No code coverage measurement | The test suite passes (110 tests, 336 assertions) but no coverage report has been generated. No coverage percentage is claimed. |
+| No code coverage measurement | The test suite passes (115 tests, 353 assertions) but no coverage report has been generated. No coverage percentage is claimed. |
 
 ---
 

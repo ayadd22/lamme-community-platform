@@ -977,25 +977,38 @@ Both scheduled tasks use `withoutOverlapping()` to prevent concurrent executions
 
 ### Test Organization
 
-All tests reside under `tests/Feature/` organized by feature area. The `tests/Unit/` directory contains only the default Laravel placeholder. The base `TestCase` class extends `Illuminate\Foundation\Testing\TestCase` without customizations. All test classes use the `RefreshDatabase` trait to reset the database between tests.
+The test suite contains both Feature tests and Unit tests. Feature tests cover end-to-end behaviour through HTTP requests, database interactions, and service calls. Unit tests isolate individual classes without touching the database or HTTP layer.
+
+Feature test classes use `RefreshDatabase` to reset state between tests. Unit tests use mocks and do not interact with the database. The base `TestCase` class extends `Illuminate\Foundation\Testing\TestCase` without customizations. API tests authenticate using `actingAs($user)` with the Sanctum guard.
 
 ### Test Files and Coverage
 
+**Feature tests** (`tests/Feature/`):
+
 | Test File | Category | Test Count |
 |---|---|---|
-| `Feature/Registrations/RegistrationTest.php` | Feature | 20 |
-| `Feature/Events/EventTest.php` | Feature | 21 |
-| `Feature/Communities/CommunityTest.php` | Feature | 17 |
-| `Feature/Notifications/NotificationTest.php` | Feature | 12 |
+| `Feature/Registrations/RegistrationTest.php` | Feature | 27 |
+| `Feature/Events/EventTest.php` | Feature | 22 |
+| `Feature/Communities/CommunityTest.php` | Feature | 19 |
+| `Feature/Notifications/NotificationTest.php` | Feature | 9 |
 | `Feature/Interactions/CommentApiTest.php` | Feature | 8 |
+| `Feature/Interactions/ReportApiTest.php` | Feature | 5 |
 | `Feature/Commands/EventCommandsTest.php` | Feature | 5 |
-| `Feature/Components/BladeComponentsTest.php` | Component/Directive | 9 |
+| `Feature/Components/BladeComponentsTest.php` | Component/Blade | 9 |
 | `Feature/Notifications/NotificationModuleTest.php` | Feature | 2 |
 | `Feature/Audit/AuditServiceTest.php` | Feature | 2 |
 | `Feature/Audit/RegistrationObserverTest.php` | Feature | 2 |
-| `Feature/ExampleTest.php` and `Unit/ExampleTest.php` | Placeholder | 2 |
+| `Feature/ExampleTest.php` | Feature (placeholder) | 1 |
 
-**Verified test results** (from `php artisan test --no-coverage`): **112 tests, 112 passed, 341 assertions**.
+**Unit tests** (`tests/Unit/`):
+
+| Test File | Category | Test Count |
+|---|---|---|
+| `Unit/DatabaseCommunityMembershipCheckerTest.php` | Unit | 2 |
+| `Unit/LaravelEventPublisherTest.php` | Unit | 1 |
+| `Unit/ExampleTest.php` | Unit (placeholder) | 1 |
+
+**Verified test results** (from `php artisan test --no-coverage`): **115 tests, 115 passed, 353 assertions**.
 
 ### Key Test Scenarios
 
@@ -1057,6 +1070,11 @@ All tests reside under `tests/Feature/` organized by feature area. The `tests/Un
 - A registration status change creates an audit log entry with the correct `old_values` and `new_values`.
 - An update to a non-status field (e.g. `checked_in_at`) does not create an audit log entry.
 
+**Unit tests**:
+
+- `DatabaseCommunityMembershipCheckerTest` (2 tests): verifies that `DatabaseCommunityMembershipChecker::isMember()` returns `true` for a user who belongs to the community and `false` for a user who does not, querying the database directly.
+- `LaravelEventPublisherTest` (1 test): verifies that `LaravelEventPublisher::publish()` dispatches the supplied event exactly once through the Laravel event dispatcher, using a mock.
+
 ### No Coverage Report
 
 No code coverage percentage has been measured or verified. The test suite does not currently include a coverage report, and no metric is claimed here.
@@ -1090,7 +1108,7 @@ No code coverage percentage has been measured or verified. The test suite does n
 - **No cancellation time restriction**: the design described a rule preventing cancellation within three hours of the event. `RegistrationService::cancel()` does not enforce this restriction.
 - **No global admin role**: there is no platform-level administrator. Report management (`admin_notes`, status transitions beyond `pending`) has no implemented administrative interface.
 - **Audit logging scope**: community lifecycle actions and registration status changes are audited. Event cancellations, check-in events, and other significant operations are not recorded in `audit_logs`.
-- **No unit tests**: `tests/Unit/` contains only the default placeholder. All tests are feature tests or component/directive rendering tests.
+- **Limited unit test coverage**: unit tests cover `DatabaseCommunityMembershipChecker` and `LaravelEventPublisher`. The majority of the test suite consists of feature tests. No code coverage measurement has been performed.
 
 ---
 
