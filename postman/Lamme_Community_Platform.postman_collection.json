@@ -1,0 +1,802 @@
+{
+  "info": {
+    "_postman_id": "lamme-community-platform-api-v1",
+    "name": "Lamme Community Platform API",
+    "description": "Complete API collection for the Lamme Community Platform.\n\n**Authentication**\nAll protected endpoints use Laravel Sanctum bearer token authentication via the collection-level Bearer Token configuration. Set your token in the `token` collection variable or the `Lamme Local Environment` environment.\n\n**How to obtain a Sanctum token**\nThe `User` model does not currently include the `Laravel\\Sanctum\\HasApiTokens` trait, so `createToken()` is not available on the model out of the box. To enable personal access token creation, add the trait to `app/Models/User.php`:\n\n```php\nuse Laravel\\Sanctum\\HasApiTokens;\n\nclass User extends Authenticatable\n{\n    use HasApiTokens, HasFactory, Notifiable;\n    // ...\n}\n```\n\nOnce the trait is in place, generate a token in `php artisan tinker`:\n\n```php\n$user = \\App\\Models\\User::first();\necho $user->createToken('postman')->plainTextToken;\n```\n\nPaste the resulting token into the `token` variable.\n\n**Note on the existing setup**: Sanctum is installed, the `personal_access_tokens` table exists, and the `auth:sanctum` middleware is active on all protected routes. Only the `HasApiTokens` trait on `User` is missing for token issuance.\n\n**Base URL**: `{{base_url}}` (default: `http://127.0.0.1:8000`)\n\n**Rate Limit**: 60 requests per minute per authenticated user or IP address.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string",
+      "description": "Laravel Sanctum personal access token. Requires the HasApiTokens trait on the User model (not present by default). See collection description for setup instructions."
+    },
+    {
+      "key": "community_id",
+      "value": "1",
+      "type": "string",
+      "description": "Sample community ID. Replace with an actual ID from your local database (e.g. from GET /api/v1/communities or after creating one)."
+    },
+    {
+      "key": "event_id",
+      "value": "1",
+      "type": "string",
+      "description": "Sample event ID. Replace with an actual published event ID from GET /api/v1/events."
+    },
+    {
+      "key": "comment_id",
+      "value": "1",
+      "type": "string",
+      "description": "Sample comment ID. Replace with an actual ID after posting a comment via POST /api/v1/events/{event_id}/comments."
+    },
+    {
+      "key": "user_id",
+      "value": "1",
+      "type": "string",
+      "description": "Sample user ID. Replace with the ID of a user who has a confirmed registration for the target event."
+    },
+    {
+      "key": "notification_id",
+      "value": "",
+      "type": "string",
+      "description": "UUID of a notification. Auto-populated by the test script on GET /api/v1/notifications. Replace manually if needed."
+    }
+  ],
+  "item": [
+    {
+      "name": "Communities",
+      "description": "Manage communities and memberships. All endpoints in this folder require Sanctum bearer token authentication (`auth:sanctum` middleware) and inherit the collection-level Bearer Token.",
+      "item": [
+        {
+          "name": "List Communities",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/communities",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "communities"
+              ]
+            },
+            "description": "Returns a paginated list of all communities (10 per page), including the owner and membership count.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Communities retrieved successfully.\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"name\": \"Laravel Developers\",\n      \"slug\": \"laravel-developers\",\n      \"description\": \"A community for Laravel developers.\",\n      \"city\": \"Damascus\",\n      \"status\": \"active\",\n      \"owner\": { \"id\": 1, \"name\": \"Alice\" },\n      \"members_count\": 5,\n      \"created_at\": \"2026-12-16T10:00:00.000000Z\",\n      \"updated_at\": \"2026-12-16T10:00:00.000000Z\"\n    }\n  ],\n  \"meta\": { \"current_page\": 1, \"last_page\": 1, \"per_page\": 10, \"total\": 1 },\n  \"links\": { \"first\": \"...\", \"last\": \"...\", \"prev\": null, \"next\": null }\n}\n```"
+          },
+          "response": []
+        },
+        {
+          "name": "Create Community",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Laravel Developers Damascus\",\n  \"description\": \"A community for Laravel developers in Damascus.\",\n  \"city\": \"Damascus\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/communities",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "communities"
+              ]
+            },
+            "description": "Creates a new community. The authenticated user becomes the owner and is automatically assigned the `organizer` role in the new community.\n\nThe `slug` field is auto-generated from `name` if omitted.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Validation Rules**:\n- `name`: required, string, max 255\n- `slug`: optional — auto-generated from name if omitted; must be lowercase alphanumeric with hyphens, unique across communities\n- `description`: optional string\n- `city`: optional string, max 255\n\n**Response** `201 Created`:\n```json\n{\n  \"message\": \"Community created successfully.\",\n  \"data\": {\n    \"id\": 2,\n    \"name\": \"Laravel Developers Damascus\",\n    \"slug\": \"laravel-developers-damascus\",\n    \"description\": \"A community for Laravel developers in Damascus.\",\n    \"city\": \"Damascus\",\n    \"status\": \"active\",\n    \"owner\": { \"id\": 1, \"name\": \"Alice\" },\n    \"members_count\": 1\n  }\n}\n```"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Community",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/communities/{{community_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "communities",
+                "{{community_id}}"
+              ]
+            },
+            "description": "Returns a single community by ID.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization** (`CommunityPolicy::view`): Any authenticated user may view an `active` community. Only a member (any role) may view an `inactive` community.\n\n**Note**: `{{community_id}}` is a sample value. Replace it with an actual community ID from your local database.\n\n**Response** `200 OK` / `403 Forbidden` / `404 Not Found`"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Community",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Community Name\",\n  \"description\": \"Updated description.\",\n  \"city\": \"Aleppo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/communities/{{community_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "communities",
+                "{{community_id}}"
+              ]
+            },
+            "description": "Updates an existing community. All fields are optional (partial update).\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization** (`CommunityPolicy::update`): The community owner **or** any user who holds the `organizer` role in that specific community. Verified by `UpdateCommunityRequest::authorize()`.\n\n**Validation Rules** (all `sometimes`):\n- `name`: string, max 255\n- `slug`: string, max 255, unique (ignores current record)\n- `description`: nullable string\n- `city`: nullable string, max 255\n\n**Response** `200 OK` / `403 Forbidden` / `422 Unprocessable`"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Community",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/communities/{{community_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "communities",
+                "{{community_id}}"
+              ]
+            },
+            "description": "Deletes a community.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization** (`CommunityPolicy::delete`): Community **owner only**. Organizers who are not the owner cannot delete the community.\n\n**Response** `200 OK`:\n```json\n{ \"message\": \"Community deleted successfully.\", \"data\": null }\n```\n\n`403 Forbidden` if the authenticated user is not the owner."
+          },
+          "response": []
+        },
+        {
+          "name": "Join Community",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/communities/{{community_id}}/join",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "communities",
+                "{{community_id}}",
+                "join"
+              ]
+            },
+            "description": "Joins an active community as a `member`. No request body is required.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization** (`CommunityPolicy::join`): Community must be `active` and the authenticated user must not already be a member.\n\n**Response** `200 OK`:\n```json\n{ \"message\": \"You joined the community successfully.\", \"data\": { ... } }\n```\n\n`403 Forbidden` if already a member or the community is not `active`."
+          },
+          "response": []
+        },
+        {
+          "name": "Leave Community",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/communities/{{community_id}}/leave",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "communities",
+                "{{community_id}}",
+                "leave"
+              ]
+            },
+            "description": "Leaves a community. The community owner cannot leave.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization** (`CommunityPolicy::leave`): The authenticated user must be a member (any role) and must not be the community owner.\n\n**Response** `200 OK`:\n```json\n{ \"message\": \"You left the community successfully.\", \"data\": { ... } }\n```\n\n`403 Forbidden` if the user is the owner or is not a member."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "description": "Browse published events. Listing and detail are public (no authentication required). Community-only events are hidden from guests and from non-members.",
+      "item": [
+        {
+          "name": "List Events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "in_person",
+                  "description": "Filter by event type. Allowed values: in_person, online",
+                  "disabled": true
+                },
+                {
+                  "key": "community_id",
+                  "value": "1",
+                  "description": "Filter by community ID (must exist in communities table)",
+                  "disabled": true
+                },
+                {
+                  "key": "category_id",
+                  "value": "1",
+                  "description": "Filter by category ID (must exist in categories table)",
+                  "disabled": true
+                },
+                {
+                  "key": "date_from",
+                  "value": "2026-12-01",
+                  "description": "Show events starting on or after this date (YYYY-MM-DD)",
+                  "disabled": true
+                },
+                {
+                  "key": "date_to",
+                  "value": "2026-12-31",
+                  "description": "Show events starting on or before this date. Must be >= date_from.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number. 12 events per page.",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Returns a paginated list of published, upcoming public events (12 per page), ordered by `starts_at` ascending.\n\nAuthenticated users additionally see `community_only` events for communities they belong to.\n\n**Auth**: Not required. Optionally provide a Sanctum token (`Authorization: Bearer {{token}}`) to include community-only events the user belongs to.\n\n**Query Parameters** (all optional — enable the disabled params above to use them):\n- `type`: `in_person` or `online`\n- `community_id`: integer, must exist in the communities table\n- `category_id`: integer, must exist in the categories table\n- `date_from`: date string (YYYY-MM-DD)\n- `date_to`: date string (YYYY-MM-DD), must be >= `date_from`\n- `page`: integer\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Events retrieved successfully.\",\n  \"data\": [ { \"id\": 1, \"title\": \"...\", \"type\": \"in_person\", ... } ],\n  \"meta\": { \"current_page\": 1, \"last_page\": 1, \"per_page\": 12, \"total\": 1 },\n  \"links\": { ... }\n}\n```\n\n**Validation error** `422` if `type` is not `in_person`/`online`, or `date_to` is before `date_from`."
+          },
+          "response": []
+        },
+        {
+          "name": "List Events (Filtered by Type — Example)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events?type=in_person",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "in_person"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "This is **not a separate API endpoint**. It is the same `GET /api/v1/events` route with the `type` query parameter pre-filled as an example. All query parameters documented on \"List Events\" apply here. Change `type` to `online` to filter for online events instead."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Event",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Returns a single published event by ID, with community, organizer, and category details.\n\n**Auth**: Not required for `public` events. For `community_only` events, provide a Sanctum bearer token and the authenticated user must be a member of the event's community.\n\n**Note**: `{{event_id}}` is a sample value. Replace it with an actual published event ID from your local database.\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Event retrieved successfully.\",\n  \"data\": {\n    \"id\": 1,\n    \"title\": \"Laravel Meetup\",\n    \"slug\": \"laravel-meetup-abc123\",\n    \"description\": \"A Laravel community event.\",\n    \"type\": \"in_person\",\n    \"visibility\": \"public\",\n    \"status\": \"published\",\n    \"starts_at\": \"2027-01-15T18:00:00.000000Z\",\n    \"ends_at\": \"2027-01-15T20:00:00.000000Z\",\n    \"location\": \"Damascus Tech Hub\",\n    \"online_url\": null,\n    \"capacity\": 50,\n    \"community\": { \"id\": 1, \"name\": \"Laravel Developers\", \"slug\": \"laravel-developers\" },\n    \"organizer\": { \"id\": 1, \"name\": \"Alice\" },\n    \"category\": { \"id\": 2, \"name\": \"Technology\", \"slug\": \"technology\" }\n  }\n}\n```\n\n`404 Not Found` if the event is not published.\n`403 Forbidden` if the event is `community_only` and the user is not a member."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Registrations",
+      "description": "Register for events, cancel registrations, check in attendees, and mark absences. All endpoints require Sanctum bearer token authentication (`auth:sanctum` middleware) and inherit the collection-level Bearer Token.\n\nNote: `{eventId}` is an integer path segment (not a model binding slug).",
+      "item": [
+        {
+          "name": "Register for Event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/registrations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "registrations"
+              ]
+            },
+            "description": "Registers the authenticated user for the specified event. No request body is needed.\n\nThe service assigns `confirmed` status if capacity is available, or `waitlisted` if the event is full. Reuses an existing cancelled record if one exists.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Business Rules**:\n- Event must be `published` and `starts_at` must be in the future.\n- Duplicate registration for a non-cancelled record returns the existing record unchanged.\n- When waitlisted, `waitlist_position` is assigned by the service.\n\n**Note**: `{{event_id}}` is a sample value. Replace it with an actual published event ID.\n\n**Response** `201 Created`:\n```json\n{\n  \"message\": \"Registration processed successfully.\",\n  \"data\": {\n    \"id\": 1,\n    \"event_id\": 1,\n    \"user_id\": 2,\n    \"status\": \"confirmed\",\n    \"waitlist_position\": null,\n    \"checked_in_at\": null,\n    \"created_at\": \"2026-12-17T10:00:00.000000Z\",\n    \"updated_at\": \"2026-12-17T10:00:00.000000Z\"\n  }\n}\n```\n\nNote: `check_in_code` is never included in the response.\n\n**Error Responses**:\n- `401 Unauthorized` — no token\n- `422 Unprocessable` — event not published, event already started, or registration is in a non-cancellable state"
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Registration",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/registrations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "registrations"
+              ]
+            },
+            "description": "Cancels the authenticated user's registration for the specified event. No request body is needed.\n\nIf the cancelled registration was `confirmed`, the first waitlisted user is automatically promoted.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Business Rules**:\n- Cannot cancel an `attended` or `absent` registration.\n- Cancelling a `waitlisted` registration does not promote anyone.\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Registration cancelled successfully.\",\n  \"data\": { \"id\": 1, \"status\": \"cancelled\", ... }\n}\n```\n\n**Error Responses**:\n- `401 Unauthorized` — no token\n- `422 Unprocessable` — no active registration, or registration is `attended`/`absent`"
+          },
+          "response": []
+        },
+        {
+          "name": "Check In Attendee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"check_in_code\": \"550e8400-e29b-41d4-a716-446655440000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/registrations/check-in",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "registrations",
+                "check-in"
+              ]
+            },
+            "description": "Checks in an attendee using their one-time check-in code.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization**: The authenticated user must be the `organizer_id` of the event. Returns `403 Forbidden` otherwise.\n\n**Request Body**:\n- `check_in_code`: required string — the UUID code from the attendee's confirmed registration\n\n**Business Rules**:\n- Code must belong to a `confirmed` registration for this specific event.\n- Code is single-use: cleared after successful check-in.\n- Status transitions from `confirmed` → `attended`.\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Check-in completed successfully.\",\n  \"data\": { \"id\": 1, \"status\": \"attended\", \"checked_in_at\": \"2027-01-15T18:30:00.000000Z\", ... }\n}\n```\n\n**Error Responses**:\n- `403 Forbidden` — authenticated user is not the event organizer\n- `404 Not Found` — check-in code not found or not associated with this event\n- `422 Unprocessable` — `check_in_code` field missing"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark Attendee as Absent",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/registrations/{{user_id}}/absent",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "registrations",
+                "{{user_id}}",
+                "absent"
+              ]
+            },
+            "description": "Marks a confirmed registration as `absent` for the specified user.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization**: The authenticated user must be the `organizer_id` of the event.\n\n**URL Parameters**:\n- `{eventId}`: integer — the event ID (use `{{event_id}}`)\n- `{userId}`: integer — the ID of the user whose registration should be marked absent (use `{{user_id}}`)\n\n**Note**: `{{event_id}}` and `{{user_id}}` are sample values. Replace them with actual IDs from your local database.\n\n**Business Rules**:\n- Target registration must have `confirmed` status.\n- This endpoint is also called automatically by the `events:complete-expired` scheduled command after an event ends.\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Attendance marked as absent.\",\n  \"data\": { \"id\": 1, \"status\": \"absent\", ... }\n}\n```\n\n**Error Responses**:\n- `403 Forbidden` — not the event organizer\n- `422 Unprocessable` — registration is not in `confirmed` status"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Interactions",
+      "description": "Comments and reports on published events.\n\n- **GET comments**: public (no auth required)\n- **POST comment, DELETE comment, POST report**: require Sanctum bearer token (`auth:sanctum`) — inherited from collection",
+      "item": [
+        {
+          "name": "List Event Comments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/comments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "comments"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number. 15 comments per page, ordered newest first.",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Returns a paginated list of comments for a published event (15 per page, newest first).\n\n**Auth**: Not required\n\n**URL Parameters**:\n- `{event}`: integer — the event ID (use `{{event_id}}`; event must be published)\n\n**Note**: `{{event_id}}` is a sample value. Replace it with an actual published event ID from your local database.\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Comments retrieved successfully.\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"body\": \"Great event!\",\n      \"user\": { \"id\": 2, \"name\": \"Bob\" },\n      \"created_at\": \"2026-12-17T10:00:00.000000Z\",\n      \"updated_at\": \"2026-12-17T10:00:00.000000Z\"\n    }\n  ],\n  \"meta\": { \"current_page\": 1, \"last_page\": 1, \"per_page\": 15, \"total\": 1 },\n  \"links\": { ... }\n}\n```\n\n`404 Not Found` if the event is not published."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Comment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Looking forward to this event! Will there be recordings available?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/comments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "comments"
+              ]
+            },
+            "description": "Creates a new comment on a published event.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Validation Rules**:\n- `body`: required string, min 2 characters, max 5000 characters\n\n**Response** `201 Created`:\n```json\n{\n  \"message\": \"Comment created successfully.\",\n  \"data\": {\n    \"id\": 2,\n    \"body\": \"Looking forward to this event!\",\n    \"user\": { \"id\": 1, \"name\": \"Alice\" },\n    \"created_at\": \"2026-12-17T11:00:00.000000Z\",\n    \"updated_at\": \"2026-12-17T11:00:00.000000Z\"\n  }\n}\n```\n\n`404 Not Found` if the event is not published.\n`422 Unprocessable` if body is missing or too short/long."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Comment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/comments/{{comment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "comments",
+                "{{comment_id}}"
+              ]
+            },
+            "description": "Deletes a comment from a published event.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization**: The comment's author OR the event organizer may delete it.\n\n**URL Parameters**:\n- `{event}`: integer — the event ID (use `{{event_id}}`)\n- `{commentId}`: integer — the comment ID (use `{{comment_id}}`)\n\n**Note**: `{{event_id}}` and `{{comment_id}}` are sample values. Replace them with actual IDs from your local database.\n\n**Response** `200 OK`:\n```json\n{ \"message\": \"Comment deleted successfully.\", \"data\": null }\n```\n\n`403 Forbidden` if the user is neither the comment author nor the event organizer.\n`404 Not Found` if the comment does not belong to this event."
+          },
+          "response": []
+        },
+        {
+          "name": "Report Event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"This event contains misleading information about the venue location.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "reports"
+              ]
+            },
+            "description": "Submits a report against a published event.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Validation Rules**:\n- `reason`: required string, min 5 characters, max 3000 characters\n\n**Business Rules**:\n- A user may not submit a second report for the same event while a `pending` report already exists for them.\n\n**Response** `201 Created`:\n```json\n{\n  \"message\": \"Report submitted successfully.\",\n  \"data\": {\n    \"id\": 1,\n    \"reason\": \"This event contains misleading information...\",\n    \"status\": \"pending\",\n    \"reporter\": { \"id\": 1, \"name\": \"Alice\" },\n    \"created_at\": \"2026-12-17T12:00:00.000000Z\"\n  }\n}\n```\n\nNote: `admin_notes` is never included in the response.\n\n**Error Responses**:\n- `422 Unprocessable` — validation failure or duplicate pending report\n- `404 Not Found` — event is not published"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "description": "Manage in-app database notifications for the authenticated user. All endpoints require Sanctum bearer token authentication (`auth:sanctum`) and inherit the collection-level Bearer Token.\n\nNotification IDs are UUIDs. Notifications are created automatically by domain events (registration confirmed, waitlist promoted, event cancelled) and by the `events:send-reminders` scheduled command.",
+      "item": [
+        {
+          "name": "List Notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const response = pm.response.json();",
+                  "if (response && response.data && response.data.length > 0) {",
+                  "    const firstId = response.data[0].id;",
+                  "    pm.collectionVariables.set('notification_id', firstId);",
+                  "    console.log('notification_id set to: ' + firstId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number. 15 notifications per page, newest first.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns the authenticated user's notifications, paginated (15 per page, newest first). Includes an `unread_count` field in the `meta` object.\n\nA test script automatically saves the first notification's UUID to the `notification_id` collection variable for use in mark-as-read requests.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Notifications retrieved successfully.\",\n  \"data\": [\n    {\n      \"id\": \"uuid-here\",\n      \"type\": \"registration_confirmed\",\n      \"data\": { \"type\": \"registration_confirmed\", \"registration_id\": 1, \"event_id\": 1, \"message\": \"Your event registration has been confirmed.\" },\n      \"read_at\": null,\n      \"created_at\": \"2026-12-17T10:00:00.000000Z\"\n    }\n  ],\n  \"meta\": { \"current_page\": 1, \"last_page\": 1, \"per_page\": 15, \"total\": 1, \"unread_count\": 1 },\n  \"links\": { ... }\n}\n```\n\n**Notification types**: `registration_confirmed`, `waitlist_promoted`, `event_cancelled`, `event_reminder`"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark Notification as Read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/{{notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "{{notification_id}}",
+                "read"
+              ]
+            },
+            "description": "Marks a single notification as read by setting its `read_at` timestamp.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Authorization**: The notification must belong to the authenticated user.\n\n**URL Parameters**:\n- `{notificationId}`: UUID string — the notification ID (auto-populated from List Notifications test script, or set `{{notification_id}}` manually)\n\n**Response** `200 OK`:\n```json\n{\n  \"message\": \"Notification marked as read successfully.\",\n  \"data\": {\n    \"id\": \"uuid-here\",\n    \"type\": \"registration_confirmed\",\n    \"data\": { ... },\n    \"read_at\": \"2026-12-17T12:00:00.000000Z\",\n    \"created_at\": \"2026-12-17T10:00:00.000000Z\"\n  }\n}\n```\n\n`404 Not Found` if the notification does not belong to this user."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark All Notifications as Read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/read-all",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "read-all"
+              ]
+            },
+            "description": "Marks all unread notifications for the authenticated user as read in a single bulk update.\n\n**Auth**: Required (Sanctum bearer token — inherited from collection)\n\n**Response** `200 OK`:\n```json\n{ \"message\": \"All notifications marked as read successfully.\", \"data\": null }\n```"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

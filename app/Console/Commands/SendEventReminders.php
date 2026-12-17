@@ -18,6 +18,12 @@ class SendEventReminders extends Command
 
     public function handle(): int
     {
+        if (! config('notifications.enabled', true)) {
+            $this->info('Notifications are disabled. No reminders sent.');
+
+            return self::SUCCESS;
+        }
+
         $events = Event::query()
             ->where('status', EventStatus::PUBLISHED)
             ->whereBetween('starts_at', [now(), now()->addHours(24)])

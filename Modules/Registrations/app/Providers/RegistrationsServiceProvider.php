@@ -3,6 +3,8 @@
 namespace Modules\Registrations\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Modules\Registrations\Models\Registration;
+use Modules\Registrations\Observers\RegistrationObserver;
 
 class RegistrationsServiceProvider extends ServiceProvider
 {
@@ -29,5 +31,7 @@ class RegistrationsServiceProvider extends ServiceProvider
             __DIR__ . '/../../resources/views',
             'registrations'
         );
+
+        Registration::observe(RegistrationObserver::class);
     }
 }

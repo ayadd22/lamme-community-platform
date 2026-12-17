@@ -190,4 +190,30 @@ class EventCommandsTest extends TestCase
             'status' => EventStatus::PUBLISHED->value,
         ]);
     }
+
+
+    public function test_reminder_command_does_not_send_notifications_when_notifications_are_disabled(): void
+    {
+        config(['notifications.enabled' => false]);
+
+        $event = $this->createEvent(
+            'Disabled Reminder Event',
+            now()->addHours(5),
+            now()->addHours(7)
+        );
+
+        $user = User::factory()->create();
+
+        $this->createRegistration(
+            $event,
+            $user,
+            RegistrationStatus::CONFIRMED
+        );
+
+        $this->artisan('events:send-reminders')
+            ->expectsOutput('Notifications are disabled. No reminders sent.')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseCount('notifications', 0);
+    }
 }
